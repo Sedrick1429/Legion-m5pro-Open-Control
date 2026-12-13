@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="page_title">Legion M5 Pro 开源控制端 · 127.0.0.1</title>
+  <link rel="icon" href="/m5pro.ico" />
+  <link rel="stylesheet" href="/style.css?v=0.4.1" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot"></div>
+      <div>
+        <h1>LEGION M5 PRO <span class="badge-tag" data-i18n="brand_badge">开源协议工作台 v0.4.1</span></h1>
+        <p class="sub" data-i18n="brand_sub">纯用户态 HID · 127.0.0.1 本地运行 · 不篡改官方客户端</p>
+      </div>
+    </div>
+
+    <div class="status-pills">
+      <div class="pill" id="conn-pill" data-i18n="conn_init">检测设备中...</div>
+      <div class="pill muted" id="fw-pill" data-i18n="fw_init">固件: --</div>
+      <div class="pill muted" id="bat-pill" data-i18n="bat_init">电量: --</div>
+      <div class="pill muted" id="dpi-pill" data-i18n="dpi_init">DPI: --</div>
+      <div class="pill muted" id="golden-pill" data-i18n="golden_init">黄金快照: 未检查</div>
+    </div>
+
+    <div class="top-actions">
+      <select id="conn-mode-select" class="top-select" data-i18n-title="conn_mode_title" title="选择连接模式：自动 (有线优先) / 有线 USB / 2.4G 无线">
+        <option value="auto" data-i18n="conn_mode_auto">自动 (有线优先)</option>
+        <option value="wired" data-i18n="conn_mode_wired">有线 USB (0x618A)</option>
+        <option value="wireless" data-i18n="conn_mode_wireless">2.4G 无线 (0x618B)</option>
+      </select>
+      <button class="btn secondary" id="btn-theme-toggle" title="切换深色 / 浅色主题">☀ 浅色</button>
+      <button class="btn secondary" id="btn-lang-toggle" data-i18n-title="lang_toggle_title" title="切换简体中文 / English">EN</button>
+      <button class="btn secondary" id="btn-refresh" data-i18n="btn_refresh">刷新状态</button>
+      <button class="btn accent" id="btn-golden" data-i18n="btn_golden">创建黄金出厂快照</button>
+      <button class="btn warn-outline" id="btn-sanitize-top" data-i18n="btn_sanitize_top">切回官方兼容模式</button>
+    </div>
+  </header>
+
+  <div id="alert-banner" class="alert-banner hidden"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="probe" data-i18n="tab_1">1. 快照与黑盒探针</button>
+    <button class="tab" data-tab="dpi" data-i18n="tab_2">2. DPI 与性能 (突破限制)</button>
+    <button class="tab" data-tab="keys" data-i18n="tab_3">3. 按键映射 &amp; 鼠标图</button>
+    <button class="tab" data-tab="led" data-i18n="tab_4">4. 灯效控制 &amp; 熄灯</button>
+    <button class="tab" data-tab="macros" data-i18n="tab_5">5. 板载宏编辑器 (cmd 0x03)</button>
+    <button class="tab" data-tab="profiles" data-i18n="tab_6">6. 配置库 · 自切换 · 启动</button>
+    <button class="tab" data-tab="rollback" data-i18n="tab_7">7. 备份与回滚中心</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: 快照与黑盒探针 -->
+    <section id="tab-probe" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="probe_snap_title">抓包快照保存与硬件探测</h2>
+          <p class="hint" data-i18n="probe_snap_hint">建议操作：先点击右上角「创建黄金出厂快照」，随后在官方驱动里每次只改一个选项，切回这里按不同备注保存快照做对比。</p>
+          <div class="row gap">
+            <input type="text" id="snap-label" data-i18n-ph="snap_label_ph" placeholder="备注标签，例如：官方改LOD=2mm后" />
+            <button class="btn primary" id="btn-save-snap" data-i18n="btn_save_snap">保存当前快照 (400B+80B)</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row between wrap">
+            <div>
+              <strong data-i18n="probe_orphan_title">孤儿指令探测 &amp; 读写延时调优</strong>
+              <p class="hint" data-i18n="probe_orphan_hint">实测 `read_wait_ms=2~5ms` 可将有线/2.4G 读取提速至 ~13~20ms/次，写入则保持 ≥25ms 安全落盘。</p>
+            </div>
+            <div class="row gap wrap">
+              <button class="btn secondary" id="btn-probe-05" data-i18n="btn_probe_05">探测 cmd 0x05</button>
+              <button class="btn secondary" id="btn-probe-opcodes" data-i18n="btn_probe_opcodes" data-i18n-title="btn_probe_opcodes_title" title="探测 0x41..0x44 + 0x05/0x07/0x09 (~6秒)">核心只读指令扫描</button>
+              <button class="btn secondary" id="btn-probe-opcodes-full" data-i18n="btn_probe_opcodes_full" data-i18n-title="btn_probe_opcodes_full_title" title="全扫 0x40..0x4F，无响应指令等待USB超时约需40秒">全段 0x40..0x4F</button>
+              <button class="btn accent" id="btn-bench-24g" data-i18n="btn_bench_24g">有线 / 2.4G 测速调优</button>
+            </div>
+          </div>
+          <div class="row gap wrap mt-8">
+            <label for="read-timing-input" data-i18n="lbl_read_wait">读取等待 (ms):</label>
+            <input type="number" id="read-timing-input" min="0" max="100" value="5" style="width:76px" />
+            <label for="timing-input" data-i18n="lbl_write_wait">写入等待 (ms):</label>
+            <input type="number" id="timing-input" min="2" max="100" value="25" style="width:76px" />
+            <button class="btn secondary" id="btn-apply-timing" data-i18n="btn_apply_timing">应用双延时</button>
+            <span id="probe-05-result" class="mono-tag" data-i18n="probe_05_init">cmd 0x05: 未探测</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between">
+            <h2 data-i18n="listener_title">8 字节中断输入监听 (ReadFile)</h2>
+            <div class="row gap">
+              <button class="btn secondary" id="btn-listener-toggle" data-i18n="listener_start">开启监听</button>
+              <button class="btn secondary" id="btn-listener-poll" data-i18n="btn_listener_poll">刷新日志</button>
+            </div>
+          </div>
+          <p class="hint" data-i18n="listener_hint">开启后可抓按物理 DPI 键、电量变化或无线唤醒时鼠标主动发出的 8 字节 Report 0x09 通知。</p>
+          <pre id="input-log-box" class="log-box" data-i18n="listener_empty">尚未开启监听或暂无报文...</pre>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row between wrap">
+          <div>
+            <h2 data-i18n="diff_title">快照字节差分对比器 (Diff)</h2>
+            <p class="hint" data-i18n="diff_hint">选择任意两次本地快照，精确锁定改动影响的 `bGeneral` 和 `KeyMatrix` 偏移字节。</p>
+          </div>
+          <div class="row gap">
+            <select id="diff-a"></select>
+            <span>VS</span>
+            <select id="diff-b"></select>
+            <button class="btn primary" id="btn-run-diff" data-i18n="btn_run_diff">对比差异</button>
+          </div>
+        </div>
+        <div id="diff-output" class="mt-12"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row between wrap">
+          <div>
+            <h2 data-i18n="diag_title">硬件全景诊断 · 隐藏 HID 集合 &amp; 固件实测边界报告</h2>
+            <p class="hint" data-i18n="diag_hint">整合实机探测结果：中颖 (SINO WEALTH) USB 桥接接口 (含 0xFF00/0xFF01)、官方文件/DLL 缺陷审计、及 400B EEPROM 实测持久化边界。</p>
+          </div>
+          <button class="btn primary" id="btn-diag-refresh" data-i18n="btn_diag_refresh">刷新全量硬件 &amp; 官方文件诊断</button>
+        </div>
+        <div id="diag-caps-grid" class="mt-12"></div>
+        <div id="diag-hid-box" class="mt-12"></div>
+        <div id="diag-health-box" class="mt-12"></div>
+        <pre id="probe-diag-log" class="log-box mt-12" data-i18n="diag_log_init">点击「有线 / 2.4G 测速调优」或「扫描 0x40..0x4F」查看实时硬件探测报告...</pre>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row between wrap">
+          <div>
+            <h2 data-i18n="hex_title">bGeneral 400 字节 (0x000..0x18F) 实时结构图谱</h2>
+            <p class="hint" data-i18n="hex_hint">悬停任意字节查看寄存器含义与当前值。实机已证实 `[0x04C]` 含出厂值 `0x5b`，且尾部 `[0x16C..0x18F]` (36B) 可稳定持久化读写。</p>
+          </div>
+          <div class="legend">
+            <span class="leg"><i class="sw known"></i><span data-i18n="leg_known">已明确功能</span></span>
+            <span class="leg"><i class="sw known_partial"></i><span data-i18n="leg_partial">低4位已知 / 高4位保留</span></span>
+            <span class="leg"><i class="sw experimental"></i><span data-i18n="leg_exp">0x05 官方写死屏蔽位</span></span>
+            <span class="leg"><i class="sw unknown"></i><span data-i18n="leg_unknown">未知盲区</span></span>
+          </div>
+        </div>
+        <div id="hex-inspector-tip" class="inspector-tip" data-i18n="hex_tip_init">鼠标悬停下方字节即可查看偏移解释</div>
+        <div id="hex-grid" class="hex-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DPI 与性能 -->
+    <section id="tab-dpi" class="tab-panel">
+      <div class="card">
+        <div class="row between wrap">
+          <div>
+            <h2 data-i18n="dpi_perf_title">基础性能与传感参数</h2>
+            <p class="hint" id="compat-status" data-i18n="compat_init">兼容状态检测中...</p>
+          </div>
+          <button class="btn primary" id="btn-apply-perf" data-i18n="btn_apply_perf">写入性能与 DPI 配置 (自动先备份)</button>
+        </div>
+
+        <div class="grid-3 mt-12">
+          <div class="field">
+            <label data-i18n="lbl_polling">USB 回报率 (`bGeneral[0x02]` 低4位)</label>
+            <select id="perf-polling" data-i18n-title="perf_polling_title" title="鼠标每秒向电脑上报次数，1000Hz 延迟最低 (1ms)">
+              <option value="125">125 Hz (8ms)</option>
+              <option value="250">250 Hz (4ms)</option>
+              <option value="500">500 Hz (2ms)</option>
+              <option value="1000">1000 Hz (1ms)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_lod">静默高度 LOD (`bGeneral[0x04]` 低4位)</label>
+            <select id="perf-lod" data-i18n-title="perf_lod_title" title="PAW3395 抬起响应高度：1mm / 2mm">
+              <option value="1">1 (1 mm)</option>
+              <option value="2">2 (2 mm)</option>
+              <option value="0" data-i18n="opt_lod_0">0 (保持/默认)</option>
+              <option value="3" data-i18n="opt_lod_3">3 (探测值 3)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_dpi_count">启用 DPI 总档数 (官方 5 / DLL 8 / EEPROM 10 档)</label>
+            <div class="row gap">
+              <input type="number" id="perf-dpi-count" min="1" max="10" value="4" />
+              <span data-i18n="lbl_dpi_cur">当前激活档位 (0起):</span>
+              <input type="number" id="perf-dpi-cur" min="0" max="9" value="1" />
+            </div>
+          </div>
+        </div>
+
+        <div class="row gap mt-12">
+          <label class="check-label">
+            <input type="checkbox" id="chk-xy-split" /> <span data-i18n="chk_xy_split">解锁 X / Y 轴独立 DPI（取消勾则 Y 自动同步 X 以兼容官方）</span>
+          </label>
+          <label class="check-label">
+            <input type="checkbox" id="chk-fine-step" checked /> <span data-i18n="chk_fine_step">万点以上保留 50 DPI 精细步进（官方 &gt;10000 强制 200 步进）</span>
+          </label>
+        </div>
+
+        <table class="data-table mt-12">
+          <thead>
+            <tr>
+              <th data-i18n="th_dpi_stage">档位</th>
+              <th data-i18n="th_dpi_x">X 轴 DPI (50–26000)</th>
+              <th data-i18n="th_dpi_y">Y 轴 DPI (50–26000)</th>
+              <th data-i18n="th_dpi_color">指示灯色</th>
+              <th data-i18n="th_dpi_code">底层 16-bit 编码 (X / Y)</th>
+            </tr>
+          </thead>
+          <tbody id="dpi-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: 按键映射 -->
+    <section id="tab-keys" class="tab-panel">
+      <div class="card">
+        <div class="row between wrap">
+          <div>
+            <h2 data-i18n="keys_title">按键矩阵 (80 字节 = 20 槽位) &amp; 鼠标交互悬浮提醒</h2>
+            <p class="hint" data-i18n="keys_hint">将鼠标悬停在左侧 M5 Pro 示意图各按键或灯带上，即可查看当前功能与悬浮提示；已开启左键防锁死护栏。</p>
+          </div>
+          <div class="row gap">
+            <label class="check-label"><input type="checkbox" id="chk-show-all-slots" /> <span data-i18n="chk_show_all">显示全部 20 槽位</span></label>
+            <button class="btn primary" id="btn-apply-keys" data-i18n="btn_apply_keys">写入按键配置 (自动先备份)</button>
+          </div>
+        </div>
+
+        <div class="key-workspace mt-12">
+          <div class="mouse-svg-card">
+            <h3 data-i18n="mouse_map_title">M5 Pro 交互示意图 (悬停查看)</h3>
+            <p class="hint mt-8" data-i18n="mouse_map_sub">悬停任意区域看悬浮提醒，点击高亮对应行</p>
+            <svg id="mouse-svg-map" class="mouse-svg mt-12" viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg">
+              <!-- Outer shell -->
+              <rect x="42" y="18" width="136" height="302" rx="64" fill="var(--panel)" stroke="var(--border)" stroke-width="2.5" />
+              <!-- Tail LED strip -->
+              <path id="hs-led" class="mouse-hotspot" data-hotspot="led" d="M 58 272 Q 110 315 162 272" fill="none" stroke="#38bdf8" stroke-width="8" stroke-linecap="round" />
+              <!-- Left button (slot 0) -->
+              <path id="hs-slot-0" class="mouse-hotspot" data-hotspot="0" d="M 46 84 C 46 38, 76 22, 108 22 L 108 132 L 46 132 Z" fill="var(--panel-alt)" stroke="var(--border)" stroke-width="1.6" />
+              <!-- Right button (slot 1) -->
+              <path id="hs-slot-1" class="mouse-hotspot" data-hotspot="1" d="M 112 22 C 144 22, 174 38, 174 84 L 174 132 L 112 132 Z" fill="var(--panel-alt)" stroke="var(--border)" stroke-width="1.6" />
+              <!-- Scroll wheel / Middle click (slot 2) -->
+              <rect id="hs-slot-2" class="mouse-hotspot" data-hotspot="2" x="100" y="46" width="20" height="48" rx="8" fill="#475569" stroke="var(--accent)" stroke-width="1.8" />
+              <!-- Bottom DPI cycle button (slot 5) -->
+              <rect id="hs-slot-5" class="mouse-hotspot" data-hotspot="5" x="101" y="106" width="18" height="22" rx="5" fill="var(--panel)" stroke="var(--border)" stroke-width="1.5" />
+              <!-- Forward side button (slot 3) -->
+              <rect id="hs-slot-3" class="mouse-hotspot" data-hotspot="3" x="28" y="122" width="16" height="42" rx="5" fill="var(--panel-alt)" stroke="var(--accent)" stroke-width="1.6" />
+              <!-- Back side button (slot 4) -->
+              <rect id="hs-slot-4" class="mouse-hotspot" data-hotspot="4" x="28" y="172" width="16" height="42" rx="5" fill="var(--panel-alt)" stroke="var(--accent)" stroke-width="1.6" />
+              <!-- Labels -->
+              <text x="76" y="84" text-anchor="middle" fill="var(--text)" font-size="11" pointer-events="none">L</text>
+              <text x="144" y="84" text-anchor="middle" fill="var(--text)" font-size="11" pointer-events="none">R</text>
+              <text x="110" y="156" text-anchor="middle" fill="var(--muted)" font-size="11" pointer-events="none">LEGION M5 PRO</text>
+              <text x="18" y="147" text-anchor="middle" fill="var(--muted)" font-size="10" pointer-events="none">X1</text>
+              <text x="18" y="197" text-anchor="middle" fill="var(--muted)" font-size="10" pointer-events="none">X2</text>
+            </svg>
+          </div>
+
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="th_slot">槽位</th>
+                  <th data-i18n="th_hw_code">当前硬件编码</th>
+                  <th data-i18n="th_target_type">目标类型</th>
+                  <th data-i18n="th_param1">动作 / 参数 1</th>
+                  <th data-i18n="th_param2">附加参数 2 / 延迟参数 3</th>
+                </tr>
+              </thead>
+              <tbody id="keys-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 11 预设灯效 -->
+    <section id="tab-led" class="tab-panel">
+      <div class="card">
+        <div class="row between wrap gap">
+          <div>
+            <h2 data-i18n="led_title">11 套灯效预设与关闭灯效 (`bGeneral[0x4D..0x16B]`)</h2>
+            <p class="hint" data-i18n="led_hint">支持 11 套预设（每套 26 字节，8 个色槽）以及一键「关闭灯效」(亮度归 0 并熄灭当前预设色槽，自动保留快照可随时恢复)。</p>
+          </div>
+          <div class="row gap wrap">
+            <span id="led-state-pill" class="pill muted" data-i18n="led_state_init">灯效状态: --</span>
+            <button class="btn accent" id="btn-led-on" data-i18n="btn_led_on">一键开启灯效 (恢复亮灯)</button>
+            <button class="btn warn-outline" id="btn-led-off" data-i18n="btn_led_off">一键关闭灯效 (熄灯)</button>
+            <button class="btn primary" id="btn-apply-led" data-i18n="btn_apply_led">写入灯效配置 (自动先备份)</button>
+          </div>
+        </div>
+
+        <div class="grid-3 mt-12">
+          <div class="field">
+            <label data-i18n="led_active_lbl">当前激活灯效 (`bGeneral[0x4D]`)</label>
+            <select id="led-active-mode">
+              <option value="off" data-i18n="opt_led_off">关闭灯效 (亮度0 + 全黑熄灯)</option>
+              <option value="0" data-i18n="opt_led_0">模式 0 (流光 / 出厂默认)</option>
+              <option value="1" data-i18n="opt_led_1">模式 1 (单色常亮)</option>
+              <option value="2" data-i18n="opt_led_2">模式 2 (七色呼吸)</option>
+              <option value="3" data-i18n="opt_led_3">模式 3 (霓虹)</option>
+              <option value="4" data-i18n="opt_led_4">模式 4 (混彩常亮)</option>
+              <option value="5" data-i18n="opt_led_5">模式 5 (按键反应)</option>
+              <option value="6" data-i18n="opt_led_6">模式 6 (扩展预设 6)</option>
+              <option value="7" data-i18n="opt_led_7">模式 7 (扩展预设 7)</option>
+              <option value="8" data-i18n="opt_led_8">模式 8 (扩展预设 8)</option>
+              <option value="9" data-i18n="opt_led_9">模式 9 (扩展预设 9)</option>
+              <option value="10" data-i18n="opt_led_10">模式 10 (扩展预设 10)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="led_edit_slot_lbl">正在编辑的预设槽位</label>
+            <select id="led-edit-preset">
+              <option value="0" data-i18n="opt_preset_0">预设槽位 0</option>
+              <option value="1" data-i18n="opt_preset_1">预设槽位 1</option>
+              <option value="2" data-i18n="opt_preset_2">预设槽位 2</option>
+              <option value="3" data-i18n="opt_preset_3">预设槽位 3</option>
+              <option value="4" data-i18n="opt_preset_4">预设槽位 4</option>
+              <option value="5" data-i18n="opt_preset_5">预设槽位 5</option>
+              <option value="6" data-i18n="opt_preset_6">预设槽位 6</option>
+              <option value="7" data-i18n="opt_preset_7">预设槽位 7</option>
+              <option value="8" data-i18n="opt_preset_8">预设槽位 8</option>
+              <option value="9" data-i18n="opt_preset_9">预设槽位 9</option>
+              <option value="10" data-i18n="opt_preset_10">预设槽位 10</option>
+            </select>
+          </div>
+          <div class="field">
+            <label data-i18n="led_param_lbl">参数 (亮度 0=熄灯..4 / 速度 0..4 / 方向)</label>
+            <div class="row gap wrap">
+              <input type="number" id="led-param-lo" min="0" max="15" value="1" data-i18n-title="led_param_lo_title" title="亮度 / param_lo (0=关闭, 1..4=亮度)" />
+              <input type="number" id="led-param-hi" min="0" max="15" value="3" data-i18n-title="led_param_hi_title" title="速度 / param_hi (0..4=速度)" />
+              <select id="led-direction">
+                <option value="0" data-i18n="opt_dir_0">方向 0</option>
+                <option value="1" data-i18n="opt_dir_1">方向 1 (0x80)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <h3 class="mt-16" data-i18n="led_colors_title">8 组颜色槽位</h3>
+        <div id="led-colors-grid" class="led-colors-grid mt-8"></div>
+
+        <div class="row gap wrap mt-16">
+          <label for="led-dpi-guard" data-i18n="led_dpi_guard_lbl">写入灯效时锁定 DPI 档位（防止物理键切换后被旧值覆盖）:</label>
+          <select id="led-dpi-guard"></select>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: 板载宏编辑器 -->
+    <section id="tab-macros" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="row between wrap">
+            <div>
+              <h2 data-i18n="macro_editor_title">板载宏编辑槽位 (`0..11`, 单条 ≤ 1024B)</h2>
+              <p class="hint" data-i18n="macro_editor_hint">编译为与官方一致的 4B/步固件序列，通过 `cmd 0x03` 打包写入鼠标板载存储，之后可在第 3 页绑定到任意按键。</p>
+            </div>
+            <button class="btn accent" id="btn-macro-upload" data-i18n="btn_macro_upload">烧录全部宏表至鼠标 (cmd 0x03)</button>
+          </div>
+
+          <div class="grid-3 mt-12">
+            <div class="field">
+              <label data-i18n="macro_slot_lbl">宏槽位 (`macro_id`: 0..11)</label>
+              <select id="macro-slot-select">
+                <option value="0" data-i18n="opt_macro_0">宏 #0</option><option value="1" data-i18n="opt_macro_1">宏 #1</option>
+                <option value="2" data-i18n="opt_macro_2">宏 #2</option><option value="3" data-i18n="opt_macro_3">宏 #3</option>
+                <option value="4" data-i18n="opt_macro_4">宏 #4</option><option value="5" data-i18n="opt_macro_5">宏 #5</option>
+                <option value="6" data-i18n="opt_macro_6">宏 #6</option><option value="7" data-i18n="opt_macro_7">宏 #7</option>
+                <option value="8" data-i18n="opt_macro_8">宏 #8</option><option value="9" data-i18n="opt_macro_9">宏 #9</option>
+                <option value="10" data-i18n="opt_macro_10">宏 #10</option><option value="11" data-i18n="opt_macro_11">宏 #11</option>
+              </select>
+            </div>
+            <div class="field">
+              <label data-i18n="macro_name_lbl">宏名称</label>
+              <input type="text" id="macro-name" data-i18n-ph="macro_name_ph" placeholder="例如：一键复制 / 急停宏" />
+            </div>
+            <div class="field">
+              <label data-i18n="macro_tpl_lbl">快捷模板填充</label>
+              <div class="row gap">
+                <button class="btn secondary" id="btn-macro-tpl-copy">Ctrl+C</button>
+                <button class="btn secondary" id="btn-macro-tpl-dblclick" data-i18n="btn_macro_tpl_dblclick">左键双击</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="row wrap gap">
+            <select id="macro-add-target">
+              <option value="keyboard" data-i18n="opt_target_kb">键盘按键</option>
+              <option value="mouse" data-i18n="opt_target_mouse">鼠标按键</option>
+            </select>
+            <select id="macro-add-key"></select>
+            <select id="macro-add-action">
+              <option value="down" data-i18n="opt_act_down">按下 (Down)</option>
+              <option value="up" data-i18n="opt_act_up">弹起 (Up)</option>
+              <option value="click" data-i18n="opt_act_click">完整一次 (按下+延迟+弹起)</option>
+            </select>
+            <input type="number" id="macro-add-delay" min="0" max="1048575" value="25" style="width:95px" data-i18n-title="macro_delay_title" title="延迟(ms)" />
+            <button class="btn secondary" id="btn-macro-add-step" data-i18n="btn_macro_add_step">+ 追加动作</button>
+          </div>
+
+          <table class="data-table mt-12">
+            <thead>
+              <tr><th data-i18n="th_m_idx">#</th><th data-i18n="th_m_dev">设备</th><th data-i18n="th_m_key">键/按钮</th><th data-i18n="th_m_act">动作</th><th data-i18n="th_m_delay">延迟(ms)</th><th data-i18n="th_m_op">操作</th></tr>
+            </thead>
+            <tbody id="macro-steps-body"></tbody>
+          </table>
+
+          <div class="row gap mt-12">
+            <button class="btn primary" id="btn-macro-save" data-i18n="btn_macro_save">保存此槽位</button>
+            <button class="btn warn-outline" id="btn-macro-delete" data-i18n="btn_macro_delete">清空此槽位</button>
+            <span id="macro-upload-info" class="mono-tag"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="macro_lib_title">已保存的板载宏库 (`macros.json`)</h2>
+          <p class="hint" data-i18n="macro_lib_hint">点击任意已保存的宏可载入左侧编辑；修改后记得点击「烧录全部宏表至鼠标 (cmd 0x03)」。</p>
+          <table class="data-table mt-12">
+            <thead>
+              <tr><th data-i18n="th_ml_id">ID</th><th data-i18n="th_ml_name">名称</th><th data-i18n="th_ml_len">步数 / 字节</th><th data-i18n="th_ml_time">更新时间</th><th data-i18n="th_ml_op">操作</th></tr>
+            </thead>
+            <tbody id="macros-list-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: 配置库与前台自动切换 -->
+    <section id="tab-profiles" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="prof_lib_title">命名配置文件库 (`profiles/*.json`)</h2>
+          <p class="hint" data-i18n="prof_lib_hint">将当前鼠标完整参数 + 按键矩阵保存为独立方案，随时一键切换或导入导出。</p>
+          <div class="row wrap gap mt-12">
+            <input type="text" id="prof-id" data-i18n-ph="prof_id_ph" placeholder="英文ID 如 fps_cs2" style="width:140px" />
+            <input type="text" id="prof-name" data-i18n-ph="prof_name_ph" placeholder="方案名称 如 CS2竞技" style="width:160px" />
+            <button class="btn primary" id="btn-prof-save" data-i18n="btn_prof_save">存当前状态为此方案</button>
+          </div>
+          <div class="row wrap gap mt-8">
+            <input type="file" id="prof-import-file" accept=".json" style="font-size:12px" />
+            <button class="btn secondary" id="btn-prof-import" data-i18n="btn_prof_import">导入 JSON 方案</button>
+          </div>
+          <table class="data-table mt-12">
+            <thead>
+              <tr><th data-i18n="th_prof_name">名称 (ID)</th><th data-i18n="th_prof_sum">摘要</th><th data-i18n="th_prof_op">操作</th></tr>
+            </thead>
+            <tbody id="profiles-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="row between wrap">
+            <div>
+              <h2 data-i18n="as_title">前台游戏 / 软件自动切配置 (Auto-Switch)</h2>
+              <p class="hint" data-i18n="as_hint">后台纯 Win32 检测前台窗口 `.exe`，命中规则时毫秒级自动切配置，切回桌面恢复默认。</p>
+            </div>
+            <label class="check-label">
+              <input type="checkbox" id="chk-autoswitch-enable" /> <span data-i18n="chk_as_enable">启用后台自动切换</span>
+            </label>
+          </div>
+
+          <div class="grid-2 mt-12">
+            <div class="field">
+              <label data-i18n="as_default_lbl">未匹配时的默认回落方案</label>
+              <select id="autoswitch-default-prof"><option value="" data-i18n="opt_no_fallback">(不自动切换回落)</option></select>
+            </div>
+            <div class="field">
+              <label data-i18n="as_pick_lbl">实时前台进程捕捉 (点击可填入规则)</label>
+              <div class="row gap">
+                <span id="autoswitch-cur-exe" class="mono-tag">--</span>
+                <select id="autoswitch-recent-exes" style="max-width:165px"></select>
+                <button class="btn secondary" id="btn-as-pick-exe" data-i18n="btn_as_pick">填入</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row wrap gap mt-12">
+            <input type="text" id="as-rule-exe" data-i18n-ph="as_rule_exe_ph" placeholder="进程名 如 cs2.exe" style="width:160px" />
+            <select id="as-rule-prof" style="width:160px"></select>
+            <button class="btn secondary" id="btn-as-add-rule" data-i18n="btn_as_add">+ 添加规则</button>
+            <button class="btn primary" id="btn-as-save" data-i18n="btn_as_save">保存并应用自动切换配置</button>
+          </div>
+
+          <table class="data-table mt-12">
+            <thead>
+              <tr><th data-i18n="th_as_en">启用</th><th data-i18n="th_as_exe">目标进程 (.exe)</th><th data-i18n="th_as_prof">触发切换方案</th><th data-i18n="th_as_op">操作</th></tr>
+            </thead>
+            <tbody id="as-rules-body"></tbody>
+          </table>
+
+          <pre id="as-history-box" class="log-box mt-12" data-i18n="as_history_init">暂无自动切换记录...</pre>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row between wrap gap">
+          <div>
+            <h2 data-i18n="startup_title">🚀 启动方式、快捷方式、Windows 托盘与开机自启</h2>
+            <p class="hint" data-i18n="startup_hint">在系统桌面直接启动时，程序会自动在右下角绘制自定义 M5 Pro 托盘图标并支持鼠标悬浮显示电量与 DPI。支持 `--replace` 自动接管旧进程，不会端口冲突。</p>
+          </div>
+          <span id="startup-tray-badge" class="mono-tag" data-i18n="startup_tray_init">托盘环境检测中...</span>
+        </div>
+
+        <div class="grid-2 mt-12">
+          <div class="field">
+            <label data-i18n="startup_reg_lbl">开机自启（写入当前用户 HKCU\...\Run，无黑框托盘驻留）</label>
+            <div class="row gap wrap mt-8">
+              <label class="check-label"><input type="checkbox" id="chk-win-startup" /> <span data-i18n="chk_win_startup">随 Windows 开机自动启动开源控制端</span></label>
+              <button class="btn primary" id="btn-startup-save" data-i18n="btn_startup_save">保存开机自启设置</button>
+            </div>
+            <div class="row gap wrap mt-8">
+              <button class="btn accent" id="btn-create-desktop-lnk" data-i18n="btn_desktop_lnk">📌 一键生成 Windows 桌面快捷方式 (.lnk)</button>
+            </div>
+            <p class="hint mt-8" data-i18n="startup_warn">提示：若启用了本开源端开机自启，请关闭官方 LEGION EDGE 的开机自启，避免双驱动同时争抢鼠标 HID。</p>
+          </div>
+
+          <div class="field">
+            <label data-i18n="startup_manual_lbl">双击快捷打开方式说明</label>
+            <p class="hint">
+              1. <strong data-i18n="startup_m1_lbl">双击即用快捷方式（无黑框 + 挂托盘 + 自动开 Hub）：</strong><span data-i18n="startup_m1_desc">新文件夹内</span> <code>Legion M5 Pro.lnk</code><br />
+              2. <strong data-i18n="startup_m2_lbl">纯后台无黑框 + 仅驻留托盘：</strong><span data-i18n="startup_m2_desc">双击</span> <code>start_tray_silent.vbs</code><br />
+              3. <strong data-i18n="startup_m3_lbl">带控制台日志窗口启动：</strong><span data-i18n="startup_m3_desc">双击</span> <code>start_web_driver.bat</code>
+            </p>
+          </div>
+        </div>
+
+        <pre id="startup-info-box" class="log-box mt-12" data-i18n="startup_info_init">加载启动器路径信息中...</pre>
+      </div>
+    </section>
+
+    <!-- TAB 7: 备份与回滚 -->
+    <section id="tab-rollback" class="tab-panel">
+      <div class="card">
+        <h2 data-i18n="rb_title">官方驱动无缝回滚与安全撤离</h2>
+        <p class="hint"><span data-i18n="rb_hint_pre">每次写入前系统都会在</span> <code>backups/</code> <span data-i18n="rb_hint_mid">下自动留存备份。若准备重新打开官方</span> <strong>LEGION EDGE.exe</strong><span data-i18n="rb_hint_post">，建议先执行下面一步后再退出本程序：</span></p>
+        <div class="row gap mt-12">
+          <button class="btn accent" id="btn-sanitize-official" data-i18n="btn_sanitize_full">一键转为官方兼容配置（≤5 档 DPI、X=Y、param0=0）</button>
+          <span class="hint" data-i18n="rb_note">转换并校验成功后，关闭本服务即可原封不动使用官方客户端。</span>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <h2 data-i18n="rb_list_title">本地快照列表 (黄金快照 + 自动撤销快照，支持删除)</h2>
+        <table class="data-table mt-12">
+          <thead>
+            <tr>
+              <th data-i18n="th_snap_id">快照 ID</th>
+              <th data-i18n="th_snap_lbl">标签</th>
+              <th data-i18n="th_snap_time">时间</th>
+              <th data-i18n="th_snap_dev">连接接口 / 电量</th>
+              <th data-i18n="th_snap_act">操作</th>
+            </tr>
+          </thead>
+          <tbody id="snapshots-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="mouse-hover-tip" class="floating-mouse-tip hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js?v=0.4.1"></script>
+</body>
+</html>

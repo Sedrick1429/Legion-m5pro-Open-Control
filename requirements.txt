@@ -1,0 +1,5 @@
+# Legion M5 Pro Open Control uses ONLY the Python >= 3.10 standard library
+# and built-in Win32 ctypes DLLs (no third-party PyPI packages are required).
+#
+# Running `pip install -r requirements.txt` succeeds cleanly with zero downloads.
+# Target runtime: Windows 10 / Windows 11 with Python 3.10+ (tested on 3.11.4).

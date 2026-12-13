@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.log
+
+# Local machine state, snapshots, and absolute-path Windows shortcuts
+backups/*.json
+profiles/*.json
+macros.json
+autoswitch_rules.json
+ui_prefs.json
+*.lnk
