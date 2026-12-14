@@ -318,9 +318,15 @@ class TestLocalHttpServer(unittest.TestCase):
         self.assertGreaterEqual(len(diag["capabilities"]), 6)
         targets = {f["target"]: f for f in diag["official_health"]["findings"]}
         self.assertIn("DefaultData/1/Mouse.json", targets)
-        self.assertEqual(targets["DefaultData/1/Mouse.json"]["status"], "bug")
+        if os.path.exists(os.path.join(server.OFFICIAL_DIR, "DefaultData", "1", "Mouse.json")):
+            self.assertEqual(targets["DefaultData/1/Mouse.json"]["status"], "bug")
+        else:
+            self.assertEqual(targets["DefaultData/1/Mouse.json"]["status"], "missing")
         self.assertIn("LENOVOAPI_M5PRO_20240523.dll", targets)
-        self.assertIn("空桩", targets["LENOVOAPI_M5PRO_20240523.dll"]["detail"])
+        if os.path.exists(os.path.join(server.OFFICIAL_DIR, "LENOVOAPI_M5PRO_20240523.dll")):
+            self.assertIn("空桩", targets["LENOVOAPI_M5PRO_20240523.dll"]["detail"])
+        else:
+            self.assertEqual(targets["LENOVOAPI_M5PRO_20240523.dll"]["status"], "missing")
 
         code, t_res = self._post("/api/timing", {"ack_wait_ms": 30, "read_wait_ms": 2})
         self.assertEqual(code, 200)
@@ -333,7 +339,12 @@ class TestLocalHttpServer(unittest.TestCase):
         st0 = json.loads(st0_raw.decode("utf-8"))
         self.assertFalse(st0["enabled"])
         self.assertTrue(os.path.exists(st0["bat_path"]))
-        self.assertTrue(os.path.exists(st0["vbs_path"]))
+        self.assertTrue(st0["bat_path"].endswith("start.bat"))
+        with open(st0["bat_path"], "r", encoding="utf-8") as bf:
+            bat_txt = bf.read()
+        self.assertIn("%~dp0", bat_txt)
+        self.assertIn("tray", bat_txt)
+        self.assertIn("console", bat_txt)
         self.assertIn("--tray --no-browser --replace", st0["expected_command"])
 
         code1, st1 = self._post("/api/startup", {"enabled": True})
@@ -441,7 +452,7 @@ class TestLocalHttpServer(unittest.TestCase):
             self._post("/api/snapshot/delete", {"id": "../bad_id"})
         self.assertEqual(ctx.exception.code, 400)
 
-        # 3. Custom mouse HICON, .ico file, and .lnk shortcut generator
+        # 3. Custom mouse HICON and .ico file serving
         hicon = autoswitch.create_custom_mouse_hicon(online=True)
         self.assertTrue(bool(hicon))
         self.assertTrue(bool(autoswitch._user32.DestroyIcon(hicon)))
@@ -453,9 +464,6 @@ class TestLocalHttpServer(unittest.TestCase):
         self.assertEqual(c_ico, 200)
         self.assertEqual(ico_ct, "image/x-icon")
         self.assertEqual(ico_raw, ico_bytes)
-
-        lnk_path = self.state.startup.create_shortcut(dest_dir=self._tmp.name, filename="test_m5pro.lnk")
-        self.assertTrue(os.path.exists(lnk_path))
 
     def test_wired_pid618a_hotplug_mode_switch_and_version(self) -> None:
         wired_dev = {

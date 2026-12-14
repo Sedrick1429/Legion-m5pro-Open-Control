@@ -495,7 +495,7 @@
       <div class="card mt-16">
         <div class="row between wrap gap">
           <div>
-            <h2 data-i18n="startup_title">🚀 启动方式、快捷方式、Windows 托盘与开机自启</h2>
+            <h2 data-i18n="startup_title">🚀 启动方式 (.bat)、Windows 托盘与开机自启</h2>
             <p class="hint" data-i18n="startup_hint">在系统桌面直接启动时，程序会自动在右下角绘制自定义 M5 Pro 托盘图标并支持鼠标悬浮显示电量与 DPI。支持 `--replace` 自动接管旧进程，不会端口冲突。</p>
           </div>
           <span id="startup-tray-badge" class="mono-tag" data-i18n="startup_tray_init">托盘环境检测中...</span>
@@ -508,18 +508,15 @@
               <label class="check-label"><input type="checkbox" id="chk-win-startup" /> <span data-i18n="chk_win_startup">随 Windows 开机自动启动开源控制端</span></label>
               <button class="btn primary" id="btn-startup-save" data-i18n="btn_startup_save">保存开机自启设置</button>
             </div>
-            <div class="row gap wrap mt-8">
-              <button class="btn accent" id="btn-create-desktop-lnk" data-i18n="btn_desktop_lnk">📌 一键生成 Windows 桌面快捷方式 (.lnk)</button>
-            </div>
             <p class="hint mt-8" data-i18n="startup_warn">提示：若启用了本开源端开机自启，请关闭官方 LEGION EDGE 的开机自启，避免双驱动同时争抢鼠标 HID。</p>
           </div>
 
           <div class="field">
-            <label data-i18n="startup_manual_lbl">双击快捷打开方式说明</label>
+            <label data-i18n="startup_manual_lbl">双击批处理启动说明（纯相对路径，可随文件夹任意移动）</label>
             <p class="hint">
-              1. <strong data-i18n="startup_m1_lbl">双击即用快捷方式（无黑框 + 挂托盘 + 自动开 Hub）：</strong><span data-i18n="startup_m1_desc">新文件夹内</span> <code>Legion M5 Pro.lnk</code><br />
-              2. <strong data-i18n="startup_m2_lbl">纯后台无黑框 + 仅驻留托盘：</strong><span data-i18n="startup_m2_desc">双击</span> <code>start_tray_silent.vbs</code><br />
-              3. <strong data-i18n="startup_m3_lbl">带控制台日志窗口启动：</strong><span data-i18n="startup_m3_desc">双击</span> <code>start_web_driver.bat</code>
+              1. <strong data-i18n="startup_m1_lbl">默认双击启动（无黑框驻留 + 挂托盘 + 自动开 Hub）：</strong><span data-i18n="startup_m1_desc">双击</span> <code>start.bat</code><br />
+              2. <strong data-i18n="startup_m2_lbl">纯后台静默托盘（不弹浏览器）：</strong><span data-i18n="startup_m2_desc">运行</span> <code>start.bat tray</code><br />
+              3. <strong data-i18n="startup_m3_lbl">带控制台日志窗口启动：</strong><span data-i18n="startup_m3_desc">运行</span> <code>start.bat console</code>
             </p>
           </div>
         </div>

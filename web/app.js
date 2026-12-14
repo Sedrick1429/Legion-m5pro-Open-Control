@@ -203,21 +203,20 @@ const I18N = {
     th_as_prof: "触发切换方案",
     th_as_op: "操作",
     as_history_init: "暂无自动切换记录...",
-    startup_title: "🚀 启动方式、快捷方式、Windows 托盘与开机自启",
+    startup_title: "🚀 启动方式 (.bat)、Windows 托盘与开机自启",
     startup_hint: "在系统桌面直接启动时，程序会自动在右下角绘制自定义 M5 Pro 托盘图标并支持鼠标悬浮显示电量与 DPI。支持 --replace 自动接管旧进程，不会端口冲突。",
     startup_tray_init: "托盘环境检测中...",
     startup_reg_lbl: "开机自启（写入当前用户 HKCU\\...\\Run，无黑框托盘驻留）",
     chk_win_startup: "随 Windows 开机自动启动开源控制端",
     btn_startup_save: "保存开机自启设置",
-    btn_desktop_lnk: "📌 一键生成 Windows 桌面快捷方式 (.lnk)",
     startup_warn: "提示：若启用了本开源端开机自启，请关闭官方 LEGION EDGE 的开机自启，避免双驱动同时争抢鼠标 HID。",
-    startup_manual_lbl: "双击快捷打开方式说明",
-    startup_m1_lbl: "双击即用快捷方式（无黑框 + 挂托盘 + 自动开 Hub）：",
-    startup_m1_desc: "新文件夹内",
-    startup_m2_lbl: "纯后台无黑框 + 仅驻留托盘：",
-    startup_m2_desc: "双击",
+    startup_manual_lbl: "双击批处理启动说明（纯相对路径，可随文件夹任意移动）",
+    startup_m1_lbl: "默认双击启动（无黑框驻留 + 挂托盘 + 自动开 Hub）：",
+    startup_m1_desc: "双击",
+    startup_m2_lbl: "纯后台静默托盘（不弹浏览器）：",
+    startup_m2_desc: "运行",
     startup_m3_lbl: "带控制台日志窗口启动：",
-    startup_m3_desc: "双击",
+    startup_m3_desc: "运行",
     startup_info_init: "加载启动器路径信息中...",
     rb_title: "官方驱动无缝回滚与安全撤离",
     rb_hint_pre: "每次写入前系统都会在",
@@ -424,21 +423,20 @@ const I18N = {
     th_as_prof: "Target Profile",
     th_as_op: "Action",
     as_history_init: "No auto-switch events yet...",
-    startup_title: "🚀 Launchers, Shortcut, Windows Tray & Auto-Start",
+    startup_title: "🚀 Launchers (.bat), Windows Tray & Auto-Start",
     startup_hint: "When started from your Windows desktop session, mounts a custom M5 Pro tray icon with hover battery/DPI status and --replace support.",
     startup_tray_init: "Checking tray session...",
     startup_reg_lbl: "Run at Windows Login (HKCU\\...\\Run, silent pythonw tray)",
     chk_win_startup: "Start M5 Pro Open Driver on Windows startup",
     btn_startup_save: "Save Startup Setting",
-    btn_desktop_lnk: "📌 Create Windows Desktop Shortcut (.lnk)",
     startup_warn: "Note: Disable LEGION EDGE auto-start if enabling Open Driver auto-start to avoid HID contention.",
-    startup_manual_lbl: "Quick Launch Methods",
-    startup_m1_lbl: "One-Click Shortcut (no console + tray + opens Hub): ",
-    startup_m1_desc: "Inside folder:",
+    startup_manual_lbl: "Portable Batch Launchers (relative %~dp0 paths, zero hardcoded dirs)",
+    startup_m1_lbl: "Default (no console window + tray + opens Hub): ",
+    startup_m1_desc: "Double-click",
     startup_m2_lbl: "Silent Tray Only (no browser popup): ",
-    startup_m2_desc: "Double-click",
-    startup_m3_lbl: "Console Log Launcher: ",
-    startup_m3_desc: "Double-click",
+    startup_m2_desc: "Run",
+    startup_m3_lbl: "Console Log Mode: ",
+    startup_m3_desc: "Run",
     startup_info_init: "Loading launcher paths...",
     rb_title: "Official Compatibility & Safe Rollback",
     rb_hint_pre: "Every write saves an automatic snapshot under",
@@ -1716,18 +1714,15 @@ function renderStartupTab(su) {
       badge.textContent = tMsg("托盘状态: 已挂载到 Windows 任务栏托盘", "Tray Status: Active in Windows Taskbar");
     } else if (!su.tray_supported) {
       badge.textContent = tMsg(
-        "托盘状态: 当前处于无桌面后台会话，请双击 .lnk/.vbs 重启即可显示托盘",
-        "Tray Status: Headless background session; double-click .lnk/.vbs to show tray"
+        "托盘状态: 当前处于无桌面后台会话，请双击 start.bat 重启即可显示托盘",
+        "Tray Status: Headless background session; double-click start.bat to show tray"
       );
     } else {
       badge.textContent = tMsg("托盘状态: 未带 --tray 参数启动", "Tray Status: Started without --tray");
     }
   }
   const lines = [
-    `${tMsg("一键快捷方式", "Double-Click Shortcut")}: ${su.workspace_lnk_path || "--"}`,
-    `${tMsg("无黑框启动(带网页+托盘)", "Silent Hub+Tray VBS")}: ${su.hub_vbs_path || "--"}`,
-    `${tMsg("纯托盘静默 VBS", "Silent Tray Only VBS")}: ${su.vbs_path || "--"}`,
-    `${tMsg("带日志窗口启动 BAT", "Console Launcher BAT")}: ${su.bat_path || "--"}`,
+    `${tMsg("统一启动脚本 BAT", "Unified Launcher BAT")}: ${su.bat_path || "--"}`,
     `${tMsg("开机自启状态", "Windows Auto-Start")}: ${su.enabled ? tMsg("已开启", "Enabled") : tMsg("未开启", "Disabled")}`,
     `${tMsg("计划注册表命令", "Run Command")}: ${su.expected_command || "--"}`,
   ];
@@ -2304,15 +2299,6 @@ function bindEvents() {
           ? tMsg("已添加到 Windows 开机自启 (静默托盘模式)", "Added to Windows startup (silent tray)")
           : tMsg("已取消 Windows 开机自启", "Removed from Windows startup")
       );
-    } catch (e) {
-      showToast(e.message, true);
-    }
-  });
-
-  $("btn-create-desktop-lnk")?.addEventListener("click", async () => {
-    try {
-      const res = await apiPost("/api/shortcut/create", { target: "desktop" });
-      showToast(tMsg(`已创建桌面快捷方式: ${res.shortcut_path}`, `Created Desktop shortcut: ${res.shortcut_path}`));
     } catch (e) {
       showToast(e.message, true);
     }

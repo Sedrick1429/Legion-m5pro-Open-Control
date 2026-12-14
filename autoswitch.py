@@ -9,7 +9,6 @@ import json
 import os
 import shutil
 import struct
-import subprocess
 import sys
 import threading
 import time
@@ -798,50 +797,12 @@ class WindowsStartupManager:
             "command": reg_cmd,
             "expected_command": self.expected_command(),
             "pythonw_path": self.find_pythonw(),
-            "bat_path": os.path.join(self.base_dir, "start_web_driver.bat"),
-            "vbs_path": os.path.join(self.base_dir, "start_tray_silent.vbs"),
-            "hub_vbs_path": os.path.join(self.base_dir, "start_hub_shortcut.vbs"),
+            "bat_path": os.path.join(self.base_dir, "start.bat"),
             "ico_path": ico_path,
-            "workspace_lnk_path": os.path.join(self.base_dir, "Legion M5 Pro.lnk"),
             "tray_supported": shell_tray,
             "tray_added": bool(tray_added) if tray_added is not None else shell_tray,
             "error": reg_err,
         }
-
-    def create_shortcut(self, dest_dir: str | None = None, filename: str = "Legion M5 Pro.lnk") -> str:
-        """Create a double-clickable Windows .lnk shortcut using the custom M5 Pro mouse icon."""
-        ico_path = os.path.join(self.base_dir, "web", "m5pro.ico")
-        write_mouse_ico_file(ico_path, online=True)
-        vbs_path = os.path.join(self.base_dir, "start_hub_shortcut.vbs")
-        target_dir = dest_dir or os.path.join(os.environ.get("USERPROFILE", self.base_dir), "Desktop")
-        os.makedirs(target_dir, exist_ok=True)
-        lnk_path = os.path.join(target_dir, filename)
-
-        env = os.environ.copy()
-        env["M5P_LNK_PATH"] = lnk_path
-        env["M5P_VBS_PATH"] = vbs_path
-        env["M5P_ICO_PATH"] = ico_path
-        env["M5P_WORK_DIR"] = self.base_dir
-        ps_cmd = (
-            "$ws = New-Object -ComObject WScript.Shell; "
-            "$sc = $ws.CreateShortcut($env:M5P_LNK_PATH); "
-            "$sc.TargetPath = 'wscript.exe'; "
-            "$sc.Arguments = '\"' + $env:M5P_VBS_PATH + '\"'; "
-            "$sc.WorkingDirectory = $env:M5P_WORK_DIR; "
-            "$sc.IconLocation = $env:M5P_ICO_PATH + ',0'; "
-            "$sc.Description = 'Legion M5 Pro Open Driver Hub'; "
-            "$sc.Save()"
-        )
-        proc = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        if proc.returncode != 0 or not os.path.exists(lnk_path):
-            raise RuntimeError(f"创建快捷方式失败: {proc.stderr or proc.stdout}")
-        return lnk_path
 
     def set_enabled(self, enable: bool, tray_added: bool | None = None) -> dict[str, Any]:
         if winreg is None:

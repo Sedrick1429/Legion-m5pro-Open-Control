@@ -54,8 +54,7 @@ Built strictly on standard Win32 user-mode HID calls (`HidD_SetFeature` / `HidD_
 | :--- | :--- | :--- |
 | **Operating System** | **Windows 10 / Windows 11** (`x64` / `x86`) | Relies on native Win32 DLLs (`hid.dll`, `setupapi.dll`, `user32.dll`, `shell32.dll`, `winreg`). Linux/macOS are not supported. |
 | **Python Runtime** | **Python 3.10+** (tested on **Python 3.11.4**) | Uses **stdlib only** (zero external `pip` packages; see [`requirements.txt`](./requirements.txt)). |
-| **PATH Setup** | `python.exe` & `pythonw.exe` in Windows `PATH` | Required for double-clicking `.vbs` / `.bat` / `.lnk` launchers directly. |
-| **Built-in OS Tools** | Windows PowerShell & `wscript.exe` | Preinstalled on Windows 10/11; used for `.lnk` shortcut creation and silent tray launch. |
+| **PATH Setup** | `python.exe` & `pythonw.exe` in Windows `PATH` | Required for double-clicking `start.bat` directly. |
 | **Web Browser** | Modern Chromium / Firefox / Edge | Renders the local `http://127.0.0.1:18750/` Web Hub (no Internet connection needed). |
 | **Hardware Device** | **Lenovo Legion M5 Pro** (`PID_618A` / `PID_618B`) | Works in **Offline Demo Mode** without a mouse attached for safe UI/protocol testing. |
 | **Official Driver** | Exit `LEGION EDGE.exe` before R/W | Built-in safety interlock blocks hardware writes if `LEGION EDGE.exe` is active to prevent HID contention. |
@@ -84,12 +83,15 @@ Built strictly on standard Win32 user-mode HID calls (`HidD_SetFeature` / `HidD_
    pip install -r requirements.txt
    ```
 2. **Exit Official Software**: Ensure `LEGION EDGE.exe` is completely closed before reading/writing hardware. (If testing in 2.4G wireless mode, move/click the mouse to wake it from sleep.)
-3. **Launch**:
-   - Double-click `start_hub_shortcut.vbs` (silent tray + opens browser) or `start_web_driver.bat` (console log + tray), or run in terminal:
+3. **Launch** (single portable `start.bat` using relative `%~dp0` paths—zero hardcoded directories, no `.vbs` / `.lnk` / PowerShell scripts):
+   - Double-click **`start.bat`**: Launches the system tray + opens `http://127.0.0.1:18750/` with no lingering console window.
+   - `start.bat tray`: Tray icon only (no browser popup).
+   - `start.bat console`: Keeps the console window open with logs and `LEGION EDGE.exe` check.
+   - Or run directly in terminal:
      ```bat
      python server.py --host 127.0.0.1 --port 18750 --tray --replace
      ```
-   - In Tab **6** (`Profiles · Auto-Switch · Startup`), click **Create Windows Desktop Shortcut** to generate `Legion M5 Pro.lnk` (with custom mouse `.ico`), or toggle Windows login auto-start (`HKCU\...\Run`).
+   - *(Optional)* Need a desktop shortcut? Right-click `start.bat` → **Send to → Desktop (create shortcut)** locally (`.lnk` files are ignored by `.gitignore` so personal paths are never committed). In Tab **6** (`Profiles · Auto-Switch · Startup`), you can also toggle Windows login auto-start (`HKCU\...\Run`).
 4. **First Recommended Step**: Click **Save Golden Backup** in the top bar before changing mouse settings.
 
 ### Hardware, Web Tabs & Protocol Summary
@@ -118,14 +120,12 @@ M5Pro_Open_Control/
 ├── server.py                  # Local 127.0.0.1 HTTP server, state lock, REST API & tray orchestration
 ├── m5pro_codec.py             # Binary RMW codec for 400B bGeneral, 80B KeyMatrix & cmd 0x03 macros
 ├── m5pro_hid.py               # Pure Win32 HID Feature transport, OVERLAPPED input listener & audit helpers
-├── autoswitch.py              # Foreground .exe auto-switcher, custom HICON/.ico, Win32 tray & shortcuts
+├── autoswitch.py              # Foreground .exe auto-switcher, custom HICON/.ico, Win32 tray & auto-start
 ├── web/                       # Zero-framework HTML/CSS/JS frontend (Dark/Light, EN/中文, interactive SVG map)
 ├── tests/                     # Codec, protocol, REST API & Win32 lifecycle unit test suite
 ├── requirements.txt           # Documents zero third-party PyPI dependencies (Python >= 3.10 stdlib only)
-├── .gitignore                 # Excludes __pycache__, local snapshots/profiles/prefs, and local .lnk paths
-├── start_hub_shortcut.vbs     # Silent desktop launcher (tray + browser hub + --replace)
-├── start_tray_silent.vbs      # Silent tray-only background launcher
-└── start_web_driver.bat       # Console-visible launcher
+├── .gitignore                 # Excludes __pycache__, local snapshots/profiles/prefs, and local *.lnk files
+└── start.bat                  # Single portable launcher (%~dp0): default Hub+Tray | tray | console
 ```
 
 Run the test suite offline (plus real-HID enumeration smoke test when hardware is attached):
@@ -154,8 +154,7 @@ python -m unittest discover -s tests -v
 | :--- | :--- | :--- |
 | **操作系统** | **Windows 10 / Windows 11**（`x64` / `x86`） | 依赖 Win32 系统原生动态库（`hid.dll`、`setupapi.dll`、`user32.dll`、`shell32.dll`、`winreg`），不支持 Linux / macOS。 |
 | **Python 版本** | **Python 3.10+**（已在 **Python 3.11.4** 实机验证） | **零第三方 `pip` 依赖**，仅使用 Python 标准库与系统 `ctypes`（详见 [`requirements.txt`](./requirements.txt)）。 |
-| **环境变量** | 需将 `python.exe` 与 `pythonw.exe` 加入 `PATH` | 双击 `.vbs` / `.bat` / `.lnk` 快捷启动时需要系统能够直接解析 `python` 与 `pythonw.exe`。 |
-| **系统内置组件** | Windows PowerShell 与 `wscript.exe` | Windows 10/11 自带，分别用于生成 `.lnk` 桌面快捷方式与无黑框静默托盘启动。 |
+| **环境变量** | 需将 `python.exe` 与 `pythonw.exe` 加入 `PATH` | 双击启动脚本 `start.bat` 时需要系统能够直接解析 `python` 与 `pythonw.exe`。 |
 | **浏览器** | 现代 Edge / Chrome / Firefox | 用于访问本地 `http://127.0.0.1:18750/` 控制台（纯本地运行，无需联网）。 |
 | **硬件设备** | **Lenovo Legion M5 Pro**（`PID_618A` / `PID_618B`） | 未插鼠标时会自动进入 **离线演示模式（Offline Demo）**，便于预览界面与接口测试。 |
 | **官方驱动互斥** | 读写硬件前必须退出 `LEGION EDGE.exe` | 内置冲突拦截保护：检测到官方客户端在运行时会自动阻止并发硬件写入。 |
@@ -184,12 +183,15 @@ python -m unittest discover -s tests -v
    pip install -r requirements.txt
    ```
 2. **退出官方软件**：读写硬件前请完全退出 `LEGION EDGE.exe`（2.4G 无线模式下若鼠标处于休眠，请轻晃或点击左键唤醒）。
-3. **启动控制端**：
-   - 双击 `start_hub_shortcut.vbs`（无黑框 + 挂托盘 + 自动打开网页）或 `start_web_driver.bat`（带控制台日志 + 托盘）；或命令行执行：
+3. **启动控制端**（单个完整便携脚本 `start.bat`，采用 `%~dp0` 纯相对路径——无硬编码本地目录、无 `.vbs` / `.lnk` / PowerShell 指令，可随文件夹任意移动并安全上传 GitHub）：
+   - 双击 **`start.bat`**：启动系统托盘并自动打开 `http://127.0.0.1:18750/` 控制台，无常驻黑框。
+   - `start.bat tray`：仅后台启动系统托盘（不自动弹浏览器）。
+   - `start.bat console`：保留控制台日志窗口并检测 `LEGION EDGE.exe` 是否运行。
+   - 或在终端直接执行：
      ```bat
      python server.py --host 127.0.0.1 --port 18750 --tray --replace
      ```
-   - 在第 **6** 页签「配置库 · 自切换 · 启动」可一键生成桌面快捷方式 **`Legion M5 Pro.lnk`**（带自绘鼠标 `.ico` 图标），或按需开启当前用户开机自启（`HKCU\...\Run`）。
+   - *（可选）* 需要桌面图标的话，在本机右键 `start.bat` → **发送到 → 桌面快捷方式** 即可（`.gitignore` 已忽略 `*.lnk`，不会泄露本机路径）。第 **6** 页签「配置库 · 自切换 · 启动」仍可按需开关当前用户开机自启（`HKCU\...\Run`）。
 4. **首次建议**：修改任何鼠标参数前，先点击右上角 **「创建黄金出厂快照」**。
 
 ### 硬件、控制台页签与协议摘要
@@ -218,14 +220,12 @@ M5Pro_Open_Control/
 ├── server.py                  # 本地 127.0.0.1 HTTP 服务、线程锁、REST API 与托盘联动
 ├── m5pro_codec.py             # 400B bGeneral、80B 按键矩阵与 cmd 0x03 板载宏二进制编解码器
 ├── m5pro_hid.py               # 纯 Win32 HID 通讯封装、OVERLAPPED 中断监听与快照管理
-├── autoswitch.py              # 前台 .exe 自动切换、自绘鼠标图标/.ico、Win32 托盘与快捷方式生成
+├── autoswitch.py              # 前台 .exe 自动切换、自绘鼠标图标/.ico、Win32 托盘与开机自启
 ├── web/                       # 无框架原生前端（深浅主题、中英双语、SVG 鼠标交互图）
 ├── tests/                     # 编解码、协议、REST API 与托盘生命周期单元测试
 ├── requirements.txt           # 声明零第三方 pip 依赖（仅 Python >= 3.10 标准库）
-├── .gitignore                 # 忽略 __pycache__、本机快照/配置/语言偏好及含绝对路径的 .lnk
-├── start_hub_shortcut.vbs     # 静默启动（托盘 + 自动打开控制台 + --replace）
-├── start_tray_silent.vbs      # 纯后台托盘静默启动
-└── start_web_driver.bat       # 带控制台日志窗口启动
+├── .gitignore                 # 忽略 __pycache__、本机快照/配置/语言偏好及含绝对路径的 *.lnk
+└── start.bat                  # 唯一完整启动脚本（%~dp0）：双击开网页+托盘 | tray | console
 ```
 
 运行完整离线单元测试（接入实机时同步执行 HID 枚举冒烟测试）：

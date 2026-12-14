@@ -892,11 +892,6 @@ def make_handler(state: AppState):
                         tray_added=state.tray.tray_added if state.tray else None,
                     )
                     self._send_json(HTTPStatus.OK, res)
-                elif path == "/api/shortcut/create":
-                    dest_mode = str(body.get("target", "desktop"))
-                    dest_dir = BASE_DIR if dest_mode in ("workspace", "folder") else None
-                    lnk = state.startup.create_shortcut(dest_dir=dest_dir)
-                    self._send_json(HTTPStatus.OK, {"shortcut_path": lnk})
                 elif path == "/api/language":
                     saved_lang = state.set_language(str(body.get("lang", "zh")))
                     self._send_json(HTTPStatus.OK, {"lang": saved_lang})
